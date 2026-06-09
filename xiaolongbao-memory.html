@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>小籠包メモリー｜大二郎の小籠包</title>
+<style>
+/* ===== リセット & 基本 ===== */
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+html, body {
+  width: 100%; height: 100%;
+  background: #1a0000;
+  font-family: 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic', sans-serif;
+  overflow: hidden;
+  touch-action: manipulation;
+}
+
+/* ===== アプリ全体 ===== */
+#app {
+  width: 100%; height: 100%;
+  max-width: 430px;
+  margin: 0 auto;
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, #6b0000 0%, #9b1a1a 40%, #c8853a 75%, #f5e6c0 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* ===== ヘッダー ===== */
+#header {
+  width: 100%;
+  background: rgba(100, 0, 0, 0.85);
+  border-bottom: 3px solid #f0c060;
+  padding: 8px 12px 8px;
+  position: relative; z-index: 10;
+  flex-shrink: 0;
+}
+.header-top {
+  text-align: center;
+  margin-bottom: 6px;
+}
+.shop-label {
+  font-size: 11px; color: #f0c060;
+  letter-spacing: 0.12em; opacity: 0.9;
+}
+.game-title {
+  font-size: 18px; font-weight: bold; color: #fff;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.4);
+}
+.game-title span { color: #f0c060; }
+
+/* HUD（ステータス表示） */
+#hud {
+  display: flex; justify-content: space-around; align-items: center;
+}
+.hud-item {
+  text-align: center; min-width: 72px;
+}
+.hud-label {
+  font-size: 10px; color: rgba(240,192,96,0.8);
+  letter-spacing: 0.08em;
+}
+.hud-val {
+  font-size: 20px; font-weight: bold; color: #fff;
+  text-shadow: 1px 1px 4px rgba(0,0,0,0.4);
+  line-height: 1.1;
+}
+.hud-val.highlight { color: #f0c060; }
+
+/* ===== カードグリッド ===== */
+#board-wrap {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 8px 6px;
+  overflow: hidden;
+}
+#board {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  width: 100%;
+  max-width: 380px;
+}
+
+/* ===== カード ===== */
+.card {
+  aspect-ratio: 1;
+  position: relative;
+  cursor: pointer;
+  perspective: 600px;
+  -webkit-tap-highlight-color: transparent;
+  border-radius: 12px;
+}
+
+/* カードの内側（反転する部分） */
+.card-inner {
+  width: 100%; height: 100%;
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.42s cubic-bezier(0.4, 0, 0.2, 1);
+  border-radius: 12px;
+}
+
+/* めくれた状態 */
+.card.flipped .card-inner {
+  transform: rotateY(180deg);
+}
+
+/* カード共通面スタイル */
+.card-face {
+  position: absolute; inset: 0;
+  border-radius: 12px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 3px 10px rgba(0,0,0,0.3);
+}
+
+/* カード裏面（中華風パターン） */
+.card-back {
+  background: #8b1a1a;
+  border: 2.5px solid #f0c060;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden;
+}
+/* 裏面の格子模様 */
+.card-back::before {
+  content: '';
+  position: absolute; inset: 0;
+  background-image:
+    linear-gradient(rgba(240,192,96,0.12) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(240,192,96,0.12) 1px, transparent 1px);
+  background-size: 12px 12px;
+  border-radius: 10px;
+}
+/* 四隅の装飾 */
+.card-back::after {
+  content: '';
+  position: absolute;
+  top: 4px; left: 4px; right: 4px; bottom: 4px;
+  border: 1px solid rgba(240,192,96,0.3);
+  border-radius: 8px;
+}
+.card-back-emoji {
+  font-size: 22px;
+  position: relative; z-index: 1;
+  filter: drop-shadow(0 1px 3px rgba(0,0,0,0.4));
+}
+.card-back-text {
+  font-size: 9px; font-weight: bold;
+  color: rgba(240,192,96,0.7);
+  letter-spacing: 0.05em;
+  position: relative; z-index: 1;
+}
+
+/* カード表面 */
+.card-front {
+  background: #fffbf0;
+  border: 2.5px solid #e8c060;
+  transform: rotateY(180deg);
+  flex-direction: column;
+  gap: 3px;
+}
+.card-front .card-emoji {
+  font-size: clamp(24px, 7vw, 34px);
+  line-height: 1;
+}
+.card-front .card-label {
+  font-size: clamp(8px, 2.2vw, 11px);
+  color: #8b4500;
+  font-weight: bold;
+  letter-spacing: 0.03em;
+}
+
+/* ペア成立カードのハイライト */
+.card.matched .card-front {
+  background: #fff8d6;
+  border-color: #f0c060;
+  box-shadow: 0 0 14px rgba(240,192,96,0.7);
+}
+.card.matched .card-inner {
+  transform: rotateY(180deg);
+}
+
+/* カードのバウンス演出（ペア成立時） */
+@keyframes matchBounce {
+  0%   { transform: rotateY(180deg) scale(1); }
+  30%  { transform: rotateY(180deg) scale(1.12); }
+  60%  { transform: rotateY(180deg) scale(0.96); }
+  100% { transform: rotateY(180deg) scale(1); }
+}
+.card.match-anim .card-inner {
+  animation: matchBounce 0.4s ease-out forwards;
+}
+
+/* カードのシェイク演出（ミス時） */
+@keyframes cardShake {
+  0%,100% { transform: translateX(0); }
+  20%     { transform: translateX(-5px); }
+  40%     { transform: translateX(5px); }
+  60%     { transform: translateX(-4px); }
+  80%     { transform: translateX(4px); }
+}
+.card.shake {
+  animation: cardShake 0.4s ease-out;
+}
+
+/* ===== メッセージポップアップ ===== */
+#popup {
+  position: absolute;
+  top: 40%;
+  left: 50%; transform: translate(-50%, -50%);
+  background: rgba(0,0,0,0.78);
+  color: #fff;
+  font-size: 20px; font-weight: bold;
+  padding: 12px 28px; border-radius: 30px;
+  z-index: 30; pointer-events: none;
+  white-space: nowrap;
+  display: none;
+  text-align: center;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+}
+#popup.show { display: block; }
+
+/* ===== スタート画面 ===== */
+#screen-start {
+  position: absolute; inset: 0; z-index: 50;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  background: linear-gradient(180deg, #5a0000 0%, #9b1a1a 50%, #8b3a00 100%);
+  padding: 24px 20px;
+  gap: 14px;
+}
+.start-sign {
+  background: rgba(100,0,0,0.8);
+  border: 3px solid #f0c060;
+  border-radius: 18px;
+  padding: 16px 24px;
+  text-align: center;
+  box-shadow: 0 6px 24px rgba(0,0,0,0.4);
+}
+.start-title { font-size: 26px; font-weight: bold; color: #fff; }
+.start-title span { color: #f0c060; }
+.start-shop { font-size: 13px; color: #f0c060; margin-top: 4px; }
+.start-emoji-row {
+  font-size: 32px; letter-spacing: 6px;
+  animation: floatAnim 2s ease-in-out infinite;
+}
+@keyframes floatAnim {
+  0%,100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+.how-to-box {
+  background: rgba(255,255,255,0.1);
+  border-radius: 14px;
+  padding: 14px 18px;
+  color: #fff; font-size: 13px;
+  line-height: 1.9; width: 100%; max-width: 320px;
+  text-align: left;
+}
+.how-to-box h3 {
+  text-align: center; color: #f0c060;
+  font-size: 14px; margin-bottom: 6px;
+}
+#btn-start {
+  width: 100%; max-width: 280px;
+  padding: 18px;
+  background: linear-gradient(135deg, #f0c060, #e8901a);
+  border: none; border-radius: 50px;
+  font-size: 20px; font-weight: bold; color: #5a0000;
+  cursor: pointer; letter-spacing: 0.1em;
+  box-shadow: 0 5px 0 #8b4500, 0 8px 20px rgba(0,0,0,0.3);
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.1s, box-shadow 0.1s;
+}
+#btn-start:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 #8b4500;
+}
+
+/* ===== クリア画面 ===== */
+#screen-clear {
+  position: absolute; inset: 0; z-index: 50;
+  display: none;
+  flex-direction: column;
+  align-items: center; justify-content: center;
+  background: rgba(0,0,0,0.88);
+  padding: 20px;
+}
+.clear-card {
+  background: linear-gradient(180deg, #8b1a1a, #5a0a00);
+  border: 3px solid #f0c060;
+  border-radius: 22px;
+  padding: 26px 28px;
+  text-align: center;
+  width: 100%; max-width: 340px;
+  box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+}
+.clear-top-emoji { font-size: 42px; }
+.clear-title { font-size: 22px; font-weight: bold; color: #f0c060; }
+.clear-subtitle { font-size: 13px; color: #ffdd88; line-height: 1.6; }
+.clear-stats {
+  width: 100%;
+  background: rgba(0,0,0,0.3);
+  border-radius: 12px;
+  padding: 12px 16px;
+  display: flex; justify-content: space-around;
+}
+.stat-item { text-align: center; }
+.stat-label { font-size: 11px; color: rgba(240,192,96,0.75); margin-bottom: 2px; }
+.stat-val { font-size: 24px; font-weight: bold; color: #fff; }
+.rank-badge {
+  display: inline-block;
+  background: #f0c060; color: #5a0000;
+  font-size: 17px; font-weight: bold;
+  padding: 8px 24px; border-radius: 50px;
+}
+.clear-msg {
+  font-size: 13px; color: #ffdd88;
+  line-height: 1.6; text-align: center;
+}
+#btn-retry {
+  width: 100%; max-width: 260px;
+  padding: 15px;
+  background: linear-gradient(135deg, #f0c060, #e8901a);
+  border: none; border-radius: 50px;
+  font-size: 18px; font-weight: bold; color: #5a0000;
+  cursor: pointer; margin-top: 4px;
+  box-shadow: 0 4px 0 #8b4500;
+  -webkit-tap-highlight-color: transparent;
+}
+#btn-retry:active { transform: translateY(2px); box-shadow: 0 2px 0 #8b4500; }
+
+/* カード裏面の小籠包SVG */
+.card-back-xlb {
+  width: 44px; height: 38px;
+  position: relative; z-index: 1;
+  filter: drop-shadow(0 1px 3px rgba(0,0,0,0.4)) brightness(0.85) sepia(0.2);
+}
+/* カード表面の小籠包SVG */
+.card-xlb-front {
+  width: clamp(28px, 8vw, 40px);
+  height: auto;
+}
+#confetti {
+  position: fixed; inset: 0;
+  pointer-events: none; z-index: 60; overflow: hidden;
+}
+.cp {
+  position: absolute; top: -24px;
+  font-size: 18px;
+  animation: cpFall linear forwards;
+}
+@keyframes cpFall {
+  0%   { opacity: 1; transform: translateY(0) rotate(0deg) scale(1); }
+  80%  { opacity: 0.8; }
+  100% { opacity: 0; transform: translateY(110vh) rotate(600deg) scale(0.6); }
+}
+</style>
+</head>
+<body>
+
+<!-- ===== 小籠包SVGイラスト定義（全体で使い回す） ===== -->
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <defs>
+    <g id="xlb">
+      <!-- ベース（胴体） -->
+      <ellipse cx="30" cy="38" rx="26" ry="13" fill="#e8dcc8"/>
+      <!-- 本体（丸いふっくら形） -->
+      <ellipse cx="30" cy="27" rx="24" ry="21" fill="#f0e8d4"/>
+      <!-- 影（底） -->
+      <ellipse cx="30" cy="46" rx="22" ry="5" fill="#d4c8a8" opacity="0.6"/>
+      <!-- 皮のひだ（放射状） -->
+      <path d="M30 8 C26 14 20 18 18 26" stroke="#c8b898" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+      <path d="M30 8 C29 15 26 20 24 28" stroke="#c8b898" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+      <path d="M30 8 C31 15 30 21 30 29" stroke="#c8b898" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+      <path d="M30 8 C32 15 34 20 36 28" stroke="#c8b898" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+      <path d="M30 8 C34 14 40 18 42 26" stroke="#c8b898" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+      <!-- ひだの影（少し濃い線） -->
+      <path d="M30 8 C25 16 17 22 16 30" stroke="#b8a888" stroke-width="1" fill="none" stroke-linecap="round" opacity="0.7"/>
+      <path d="M30 8 C35 16 43 22 44 30" stroke="#b8a888" stroke-width="1" fill="none" stroke-linecap="round" opacity="0.7"/>
+      <!-- 頂点のつまみ -->
+      <ellipse cx="30" cy="7" rx="3.5" ry="5" fill="#e0d4bc"/>
+      <ellipse cx="30" cy="5" rx="2" ry="2.5" fill="#d4c8a8"/>
+      <!-- 底のたたみ部分 -->
+      <path d="M10 40 Q30 48 50 40" stroke="#c8b898" stroke-width="1.5" fill="none" opacity="0.8"/>
+    </g>
+  </defs>
+</svg>
+
+<div id="app">
+
+  <!-- ヘッダー（HUD） -->
+  <div id="header">
+    <div class="header-top">
+      <div class="shop-label"><svg width="13" height="13" viewBox="0 0 60 52" style="vertical-align:middle"><use href="#xlb"/></svg> 大二郎の小籠包 <svg width="13" height="13" viewBox="0 0 60 52" style="vertical-align:middle"><use href="#xlb"/></svg></div>
+      <div class="game-title">小籠包<span>メモリー</span></div>
+    </div>
+    <div id="hud">
+      <div class="hud-item">
+        <div class="hud-label">⏱ タイム</div>
+        <div class="hud-val" id="hud-time">0:00</div>
+      </div>
+      <div class="hud-item">
+        <div class="hud-label">🖐 めくった回数</div>
+        <div class="hud-val" id="hud-moves">0</div>
+      </div>
+      <div class="hud-item">
+        <div class="hud-label">✅ ペア</div>
+        <div class="hud-val highlight" id="hud-pairs">0 / 8</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- カードボード -->
+  <div id="board-wrap">
+    <div id="board"></div>
+  </div>
+
+  <!-- ポップアップメッセージ -->
+  <div id="popup"></div>
+
+  <!-- スタート画面 -->
+  <div id="screen-start">
+    <div class="start-sign">
+      <div class="start-title">小籠包<span>メモリー</span></div>
+      <div class="start-shop">🏮 大二郎の小籠包 🏮</div>
+    </div>
+    <div class="start-emoji-row"><svg width="36" height="32" viewBox="0 0 60 52"><use href="#xlb"/></svg>🧺🐉🥢</div>
+    <div class="how-to-box">
+      <h3>🎴 遊び方</h3>
+      <div>① カードをタップしてめくる</div>
+      <div>② 2枚が同じ絵柄 → ペア成立！</div>
+      <div>③ 違う絵柄 → 裏に戻る</div>
+      <div>④ 全8ペアを見つけたらクリア！</div>
+    </div>
+    <button id="btn-start"><svg width="20" height="18" viewBox="0 0 60 52" style="vertical-align:middle"><use href="#xlb"/></svg> ゲームスタート！</button>
+  </div>
+
+  <!-- クリア画面 -->
+  <div id="screen-clear">
+    <div class="clear-card">
+      <div class="clear-top-emoji" id="clear-emoji">🏆</div>
+      <div class="clear-title">🎉 全ペア発見！ 🎉</div>
+      <div class="clear-subtitle">待っている間に、小籠包の達人になりました！</div>
+      <div class="clear-stats">
+        <div class="stat-item">
+          <div class="stat-label">⏱ タイム</div>
+          <div class="stat-val" id="clear-time">-</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label">🖐 回数</div>
+          <div class="stat-val" id="clear-moves">-</div>
+        </div>
+      </div>
+      <div class="rank-badge" id="clear-rank">小籠包マスター</div>
+      <div class="clear-msg" id="clear-msg">素晴らしい記憶力です！</div>
+      <button id="btn-retry">🔄 もう一度遊ぶ</button>
+    </div>
+  </div>
+
+</div><!-- #app -->
+
+<!-- 紙吹雪コンテナ -->
+<div id="confetti"></div>
+
+<script>
+// ===== カード絵柄の定義 =====
+// 8種類の絵柄を用意（2枚ずつ、合計16枚）
+const SYMBOLS = [
+  { emoji: '__XLB__', label: '小籠包' }, // SVGイラストを使用
+  { emoji: '🥢', label: '箸' },
+  { emoji: '🧂', label: '黒酢' },
+  { emoji: '🫚', label: '生姜' },
+  { emoji: '🍜', label: 'スープ' },
+  { emoji: '🧺', label: 'せいろ' },
+  { emoji: '♨️', label: '温泉' },
+  { emoji: '🐉', label: '中華龍' },
+];
+
+// ===== ゲーム状態 =====
+let cards = [];           // カードデータの配列
+let flippedCards = [];    // 現在めくっているカード（最大2枚）
+let matchedCount = 0;     // ペア成立数
+let moveCount = 0;        // めくった回数（2枚で1回）
+let isLocked = false;     // 操作ロック（判定中に連打防止）
+let timerInterval = null; // タイマーのinterval ID
+let elapsedSecs = 0;      // 経過秒数
+let gameStarted = false;  // ゲームが始まっているか
+
+// ===== ポップアップタイマー =====
+let popupTimer = null;
+
+// ===== 配列をシャッフルする関数（Fisher-Yates法） =====
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// ===== タイマー表示のフォーマット =====
+function formatTime(secs) {
+  const m = Math.floor(secs / 60);
+  const s = secs % 60;
+  return m + ':' + String(s).padStart(2, '0');
+}
+
+// ===== タイマー開始 =====
+function startTimer() {
+  clearInterval(timerInterval);
+  timerInterval = setInterval(() => {
+    elapsedSecs++;
+    document.getElementById('hud-time').textContent = formatTime(elapsedSecs);
+  }, 1000);
+}
+
+// ===== ボード（カード）を生成 =====
+function buildBoard() {
+  const board = document.getElementById('board');
+  board.innerHTML = '';
+  cards = [];
+  flippedCards = [];
+  matchedCount = 0;
+  moveCount = 0;
+  isLocked = false;
+  elapsedSecs = 0;
+
+  // HUD初期化
+  document.getElementById('hud-time').textContent = '0:00';
+  document.getElementById('hud-moves').textContent = '0';
+  document.getElementById('hud-pairs').textContent = '0 / 8';
+
+  // 16枚のカードデータを作成（8種類 × 2枚）
+  const cardData = shuffle([...SYMBOLS, ...SYMBOLS]);
+
+  cardData.forEach((sym, idx) => {
+    // カードのデータオブジェクト
+    const cardObj = { id: idx, emoji: sym.emoji, label: sym.label, isFlipped: false, isMatched: false };
+    cards.push(cardObj);
+
+    // カードのDOM要素を作成
+    const cardEl = document.createElement('div');
+    cardEl.className = 'card';
+    cardEl.dataset.id = idx;
+
+    cardEl.innerHTML = `
+      <div class="card-inner">
+        <div class="card-face card-back">
+          <svg class="card-back-xlb" viewBox="0 0 60 52" xmlns="http://www.w3.org/2000/svg"><use href="#xlb"/></svg>
+          <span class="card-back-text">大二郎</span>
+        </div>
+        <div class="card-face card-front">
+          ${sym.emoji === '__XLB__'
+            ? `<svg class="card-xlb-front" viewBox="0 0 60 52" xmlns="http://www.w3.org/2000/svg"><use href="#xlb"/></svg>`
+            : `<span class="card-emoji">${sym.emoji}</span>`}
+          <span class="card-label">${sym.label}</span>
+        </div>
+      </div>
+    `;
+
+    // タップイベント
+    cardEl.addEventListener('click', () => onCardClick(idx));
+    board.appendChild(cardEl);
+  });
+}
+
+// ===== カードがタップされたとき =====
+function onCardClick(id) {
+  // まだゲームが始まっていなければ最初のタップでタイマースタート
+  if (!gameStarted) {
+    gameStarted = true;
+    startTimer();
+  }
+
+  const cardObj = cards[id];
+  const cardEl = document.querySelector(`.card[data-id="${id}"]`);
+
+  // 操作ロック中、すでにめくっている、ペア成立済みは無視
+  if (isLocked) return;
+  if (cardObj.isFlipped) return;
+  if (cardObj.isMatched) return;
+  // すでに2枚めくっている場合も無視
+  if (flippedCards.length >= 2) return;
+
+  // カードをめくる
+  cardObj.isFlipped = true;
+  cardEl.classList.add('flipped');
+  flippedCards.push({ id, cardObj, cardEl });
+
+  // 2枚めくったら判定へ
+  if (flippedCards.length === 2) {
+    moveCount++;
+    document.getElementById('hud-moves').textContent = moveCount;
+    isLocked = true; // 判定中は操作を止める
+    setTimeout(checkMatch, 750);
+  }
+}
+
+// ===== ペア判定 =====
+function checkMatch() {
+  const [a, b] = flippedCards;
+
+  if (a.cardObj.emoji === b.cardObj.emoji) {
+    // ===== ペア成立 =====
+    a.cardObj.isMatched = true;
+    b.cardObj.isMatched = true;
+    a.cardEl.classList.add('matched');
+    b.cardEl.classList.add('matched');
+
+    // バウンスアニメ
+    a.cardEl.classList.add('match-anim');
+    b.cardEl.classList.add('match-anim');
+    setTimeout(() => {
+      a.cardEl.classList.remove('match-anim');
+      b.cardEl.classList.remove('match-anim');
+    }, 450);
+
+    matchedCount++;
+    document.getElementById('hud-pairs').textContent = matchedCount + ' / 8';
+
+    showPopup('✨ ペア完成！', '#f0c060');
+
+    flippedCards = [];
+    isLocked = false;
+
+    // 全ペア成立ならクリア
+    if (matchedCount === SYMBOLS.length) {
+      setTimeout(showClear, 600);
+    }
+  } else {
+    // ===== ペア不成立 =====
+    showPopup('💦 もう一度！', '#ff8888');
+
+    // シェイク演出
+    a.cardEl.classList.add('shake');
+    b.cardEl.classList.add('shake');
+    setTimeout(() => {
+      a.cardEl.classList.remove('shake');
+      b.cardEl.classList.remove('shake');
+    }, 450);
+
+    // 裏返す
+    setTimeout(() => {
+      a.cardObj.isFlipped = false;
+      b.cardObj.isFlipped = false;
+      a.cardEl.classList.remove('flipped');
+      b.cardEl.classList.remove('flipped');
+      flippedCards = [];
+      isLocked = false;
+    }, 1000);
+  }
+}
+
+// ===== ポップアップ表示 =====
+function showPopup(msg, color) {
+  const el = document.getElementById('popup');
+  el.textContent = msg;
+  el.style.color = color || '#fff';
+  el.classList.add('show');
+  clearTimeout(popupTimer);
+  popupTimer = setTimeout(() => el.classList.remove('show'), 1200);
+}
+
+// ===== クリア画面表示 =====
+function showClear() {
+  clearInterval(timerInterval);
+  gameStarted = false;
+
+  // 評価判定（めくった回数ベース）
+  let rank, emoji, msg;
+  if (moveCount <= 20) {
+    rank = '記憶力の達人'; emoji = '👑';
+    msg = '完璧です！大二郎も驚いています。';
+  } else if (moveCount <= 30) {
+    rank = '小籠包マスター'; emoji = '🏆';
+    msg = '素晴らしい！肉汁のように才能があふれています。';
+  } else if (moveCount <= 40) {
+    rank = 'せいろ職人'; emoji = '🧺';
+    msg = 'よくできました！次はもっと速く！';
+  } else {
+    rank = '見習い職人'; emoji = '🌱';
+    msg = '全ペア発見おめでとう！少しずつ上達しています。';
+  }
+
+  document.getElementById('clear-emoji').textContent = emoji;
+  document.getElementById('clear-time').textContent = formatTime(elapsedSecs);
+  document.getElementById('clear-moves').textContent = moveCount + '回';
+  document.getElementById('clear-rank').textContent = rank;
+  document.getElementById('clear-msg').textContent = msg;
+
+  const screen = document.getElementById('screen-clear');
+  screen.style.display = 'flex';
+
+  // 紙吹雪
+  launchConfetti();
+}
+
+// ===== 紙吹雪演出 =====
+function launchConfetti() {
+  const container = document.getElementById('confetti');
+  container.innerHTML = '';
+  const pieces = ['xlb', '✨', '🎉', '🌟', '🏮', '🎊', '🥢', '🐉'];
+  for (let i = 0; i < 35; i++) {
+    const el = document.createElement('div');
+    el.className = 'cp';
+    const p = pieces[Math.floor(Math.random() * pieces.length)];
+    if (p === 'xlb') {
+      el.innerHTML = `<svg width="20" height="17" viewBox="0 0 60 52"><use href="#xlb"/></svg>`;
+    } else {
+      el.textContent = p;
+    }
+    el.style.left = Math.random() * 100 + 'vw';
+    el.style.fontSize = (13 + Math.random() * 15) + 'px';
+    el.style.animationDuration = (1.8 + Math.random() * 2.2) + 's';
+    el.style.animationDelay = (Math.random() * 1.8) + 's';
+    container.appendChild(el);
+  }
+  setTimeout(() => { container.innerHTML = ''; }, 6000);
+}
+
+// ===== ゲームスタート =====
+function startGame() {
+  document.getElementById('screen-start').style.display = 'none';
+  document.getElementById('screen-clear').style.display = 'none';
+  gameStarted = false;
+  clearInterval(timerInterval);
+  elapsedSecs = 0;
+  buildBoard();
+}
+
+// ===== ボタンイベント =====
+document.getElementById('btn-start').addEventListener('click', startGame);
+document.getElementById('btn-retry').addEventListener('click', startGame);
+</script>
+</body>
+</html>

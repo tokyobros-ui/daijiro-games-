@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>小籠包ラッキースロット｜大二郎の小籠包</title>
+<style>
+/* ===== リセット & 基本 ===== */
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+html, body {
+  width: 100%; height: 100%;
+  background: #1a0000;
+  font-family: 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic', sans-serif;
+  overflow: hidden;
+}
+
+/* ===== アプリ全体 ===== */
+#app {
+  width: 100%; height: 100%;
+  max-width: 430px;
+  margin: 0 auto;
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, #6b0000 0%, #9b1a1a 35%, #c8853a 70%, #f5e6c0 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* ===== 背景装飾 ===== */
+.bg-pattern {
+  position: absolute; inset: 0; pointer-events: none; overflow: hidden;
+}
+.bg-circle {
+  position: absolute; border-radius: 50%;
+  background: rgba(255,200,50,0.04);
+}
+
+/* ===== ヘッダー ===== */
+#header {
+  width: 100%;
+  padding: 16px 16px 8px;
+  text-align: center;
+  position: relative;
+  z-index: 2;
+}
+.shop-label {
+  font-size: 12px; color: #f0c060; letter-spacing: 0.15em;
+  margin-bottom: 4px; opacity: 0.85;
+}
+.game-title {
+  font-size: 22px; font-weight: bold; color: #fff;
+  text-shadow: 0 2px 8px rgba(0,0,0,0.4);
+  line-height: 1.2;
+}
+.game-title span { color: #f0c060; }
+.header-deco {
+  font-size: 20px; margin-top: 4px; letter-spacing: 6px;
+}
+
+/* ===== おみくじ神社風フレーム ===== */
+#shrine-frame {
+  width: 92%; max-width: 360px;
+  margin: 6px auto 0;
+  background: rgba(100, 10, 10, 0.75);
+  border: 3px solid #f0c060;
+  border-radius: 20px;
+  padding: 14px 14px 16px;
+  position: relative;
+  z-index: 2;
+  box-shadow: 0 6px 30px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,200,80,0.2);
+}
+.fortune-label {
+  text-align: center;
+  font-size: 13px; color: #f0c060;
+  letter-spacing: 0.2em; margin-bottom: 10px;
+}
+
+/* ===== リールエリア ===== */
+#reel-area {
+  display: flex; gap: 10px; justify-content: center; align-items: center;
+  margin-bottom: 14px;
+}
+
+/* 個々のリール */
+.reel-wrap {
+  flex: 1;
+  background: #1a0a00;
+  border: 2px solid #c8853a;
+  border-radius: 14px;
+  overflow: hidden;
+  height: 90px;
+  position: relative;
+  box-shadow: inset 0 2px 8px rgba(0,0,0,0.5);
+}
+/* リールが止まったときに光る */
+.reel-wrap.stopped {
+  border-color: #f0c060;
+  box-shadow: 0 0 12px rgba(240,192,96,0.5), inset 0 2px 8px rgba(0,0,0,0.5);
+}
+/* ハイライト（スキャンライン風） */
+.reel-wrap::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(255,255,255,0.08) 0%, transparent 40%, transparent 60%, rgba(255,255,255,0.04) 100%);
+  z-index: 3; pointer-events: none; border-radius: 12px;
+}
+/* 中央のフォーカス枠 */
+.reel-wrap::after {
+  content: '';
+  position: absolute;
+  top: 50%; left: 4px; right: 4px; height: 60px;
+  transform: translateY(-50%);
+  border: 1.5px solid rgba(240,192,96,0.35);
+  border-radius: 8px;
+  z-index: 4; pointer-events: none;
+}
+
+/* リールのスクロールコンテナ */
+.reel-inner {
+  position: absolute; width: 100%;
+  /* top は JS で制御 */
+}
+
+/* リールの1コマ */
+.reel-item {
+  height: 90px;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 2px;
+}
+.reel-item .symbol { font-size: 36px; line-height: 1; }
+.reel-item .sym-label { font-size: 9px; color: rgba(255,220,120,0.7); letter-spacing: 0.05em; }
+/* リール内の小籠包SVG */
+.reel-xlb {
+  width: 46px; height: 40px;
+}
+
+/* バウンスアニメ */
+@keyframes reelBounce {
+  0%  { transform: translateY(-6px); }
+  40% { transform: translateY(4px); }
+  70% { transform: translateY(-2px); }
+  100%{ transform: translateY(0); }
+}
+.reel-wrap.bounce .reel-inner {
+  animation: reelBounce 0.35s ease-out forwards;
+}
+
+/* ===== 結果表示エリア ===== */
+#result-area {
+  min-height: 82px;
+  background: rgba(0,0,0,0.3);
+  border-radius: 12px;
+  padding: 10px 12px;
+  text-align: center;
+  transition: opacity 0.4s;
+}
+#result-area.hidden { opacity: 0; }
+
+#fortune-grade {
+  font-size: 30px; font-weight: bold; color: #f0c060;
+  text-shadow: 0 2px 10px rgba(240,192,96,0.6);
+  margin-bottom: 4px;
+  letter-spacing: 0.1em;
+}
+#fortune-msg {
+  font-size: 13px; color: #fff; line-height: 1.6;
+  margin-bottom: 6px;
+}
+#fortune-tip {
+  font-size: 12px; color: #f5d080;
+  background: rgba(240,192,96,0.12);
+  border-left: 3px solid #f0c060;
+  padding: 5px 10px; border-radius: 0 8px 8px 0;
+  text-align: left; line-height: 1.5;
+}
+#closing-msg {
+  font-size: 12px; color: rgba(255,220,150,0.8);
+  margin-top: 7px; font-style: italic;
+}
+
+/* ===== ボタン ===== */
+#btn-area {
+  width: 92%; max-width: 360px;
+  margin: 10px auto 0;
+  display: flex; flex-direction: column; gap: 10px;
+  position: relative; z-index: 2;
+}
+
+#btn-start {
+  width: 100%; padding: 18px;
+  background: linear-gradient(135deg, #f0c060 0%, #e8901a 100%);
+  border: none; border-radius: 50px;
+  font-size: 20px; font-weight: bold; color: #5a0000;
+  cursor: pointer; letter-spacing: 0.1em;
+  box-shadow: 0 5px 0 #8b4500, 0 8px 20px rgba(0,0,0,0.3);
+  transition: transform 0.1s, box-shadow 0.1s;
+  -webkit-tap-highlight-color: transparent;
+}
+#btn-start:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 #8b4500, 0 4px 10px rgba(0,0,0,0.3);
+}
+#btn-start:disabled {
+  background: linear-gradient(135deg, #888 0%, #555 100%);
+  color: #bbb; cursor: not-allowed;
+  box-shadow: 0 3px 0 #333;
+}
+
+.btn-row { display: flex; gap: 10px; }
+
+#btn-retry {
+  flex: 1; padding: 14px;
+  background: transparent;
+  border: 2px solid #f0c060;
+  border-radius: 50px;
+  font-size: 16px; font-weight: bold; color: #f0c060;
+  cursor: pointer; letter-spacing: 0.05em;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s;
+}
+#btn-retry:active { background: rgba(240,192,96,0.2); }
+
+#btn-share {
+  flex: 1; padding: 14px;
+  background: rgba(255,255,255,0.12);
+  border: 2px solid rgba(255,255,255,0.3);
+  border-radius: 50px;
+  font-size: 16px; color: #fff; font-weight: bold;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s;
+}
+#btn-share:active { background: rgba(255,255,255,0.22); }
+
+/* コピー完了トースト */
+#copy-toast {
+  position: fixed; bottom: 40px; left: 50%; transform: translateX(-50%);
+  background: rgba(0,0,0,0.8); color: #fff;
+  font-size: 14px; padding: 10px 24px; border-radius: 30px;
+  z-index: 100; pointer-events: none;
+  opacity: 0; transition: opacity 0.3s;
+  white-space: nowrap;
+}
+#copy-toast.show { opacity: 1; }
+
+/* ===== 紙吹雪（大吉） ===== */
+#confetti-container {
+  position: fixed; inset: 0;
+  pointer-events: none; z-index: 50; overflow: hidden;
+}
+.confetti-piece {
+  position: absolute; top: -20px;
+  font-size: 18px;
+  animation: confettiFall linear forwards;
+}
+@keyframes confettiFall {
+  0%   { opacity: 1; transform: translateY(0) rotate(0deg); }
+  100% { opacity: 0; transform: translateY(110vh) rotate(720deg); }
+}
+
+/* ===== 占い中オーバーレイ ===== */
+#spinning-label {
+  text-align: center;
+  font-size: 13px; color: rgba(255,220,120,0.7);
+  margin-top: -6px; margin-bottom: 6px;
+  letter-spacing: 0.15em;
+  min-height: 18px;
+}
+</style>
+</head>
+<body>
+
+<!-- ===== 小籠包SVGイラスト定義（全体で使い回す） ===== -->
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <defs>
+    <g id="xlb">
+      <ellipse cx="30" cy="38" rx="26" ry="13" fill="#e8dcc8"/>
+      <ellipse cx="30" cy="27" rx="24" ry="21" fill="#f0e8d4"/>
+      <ellipse cx="30" cy="46" rx="22" ry="5" fill="#d4c8a8" opacity="0.6"/>
+      <path d="M30 8 C26 14 20 18 18 26" stroke="#c8b898" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+      <path d="M30 8 C29 15 26 20 24 28" stroke="#c8b898" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+      <path d="M30 8 C31 15 30 21 30 29" stroke="#c8b898" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+      <path d="M30 8 C32 15 34 20 36 28" stroke="#c8b898" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+      <path d="M30 8 C34 14 40 18 42 26" stroke="#c8b898" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+      <path d="M30 8 C25 16 17 22 16 30" stroke="#b8a888" stroke-width="1" fill="none" stroke-linecap="round" opacity="0.7"/>
+      <path d="M30 8 C35 16 43 22 44 30" stroke="#b8a888" stroke-width="1" fill="none" stroke-linecap="round" opacity="0.7"/>
+      <ellipse cx="30" cy="7" rx="3.5" ry="5" fill="#e0d4bc"/>
+      <ellipse cx="30" cy="5" rx="2" ry="2.5" fill="#d4c8a8"/>
+      <path d="M10 40 Q30 48 50 40" stroke="#c8b898" stroke-width="1.5" fill="none" opacity="0.8"/>
+    </g>
+  </defs>
+</svg>
+
+<div id="app">
+
+  <!-- 背景装飾 -->
+  <div class="bg-pattern">
+    <div class="bg-circle" style="width:280px;height:280px;top:-80px;left:-60px"></div>
+    <div class="bg-circle" style="width:200px;height:200px;bottom:100px;right:-50px"></div>
+  </div>
+
+  <!-- ヘッダー -->
+  <div id="header">
+    <div class="shop-label"><svg width="13" height="11" viewBox="0 0 60 52" style="vertical-align:middle"><use href="#xlb"/></svg> 大二郎の小籠包 <svg width="13" height="11" viewBox="0 0 60 52" style="vertical-align:middle"><use href="#xlb"/></svg></div>
+    <div class="game-title">小籠包<span>ラッキー</span>スロット</div>
+    <div class="header-deco">🏮 🐉 🏮</div>
+  </div>
+
+  <!-- おみくじフレーム -->
+  <div id="shrine-frame">
+    <div class="fortune-label">― 今日の小籠包運を占う ―</div>
+
+    <!-- リール -->
+    <div id="reel-area">
+      <div class="reel-wrap" id="reel0"><div class="reel-inner" id="inner0"></div></div>
+      <div class="reel-wrap" id="reel1"><div class="reel-inner" id="inner1"></div></div>
+      <div class="reel-wrap" id="reel2"><div class="reel-inner" id="inner2"></div></div>
+    </div>
+
+    <!-- 回転中ラベル -->
+    <div id="spinning-label"></div>
+
+    <!-- 結果エリア -->
+    <div id="result-area" class="hidden">
+      <div id="fortune-grade"></div>
+      <div id="fortune-msg"></div>
+      <div id="fortune-tip"></div>
+      <div id="closing-msg"></div>
+    </div>
+  </div>
+
+  <!-- ボタンエリア -->
+  <div id="btn-area">
+    <button id="btn-start">🔮 今日の運勢を占う</button>
+    <div class="btn-row" id="row-sub" style="display:none">
+      <button id="btn-retry">🔄 もう一度占う</button>
+      <button id="btn-share">📋 シェア</button>
+    </div>
+  </div>
+
+</div><!-- #app -->
+
+<!-- コピートースト -->
+<div id="copy-toast">📋 コピーしました！</div>
+
+<!-- 紙吹雪コンテナ -->
+<div id="confetti-container"></div>
+
+<script>
+// ===== リールの絵柄定義 =====
+const SYMBOLS = [
+  { emoji: '__XLB__', label: '小籠包' }, // SVGイラストを使用
+  { emoji: '🧂', label: '黒酢' },
+  { emoji: '🫚', label: '生姜' },
+  { emoji: '🧺', label: 'せいろ' },
+  { emoji: '♨️', label: '温泉' },
+  { emoji: '🐉', label: '龍' },
+  { emoji: '🍜', label: 'スープ' },
+];
+
+// ===== 絵柄別おすすめコメント =====
+const TIPS = {
+  '__XLB__': 'まずはそのまま。肉汁をこぼさずそっとひと口どうぞ。',
+  '🧂': '黒酢を少し多めに。酸味と旨みのコントラストを楽しんで。',
+  '🫚': '生姜を添えてさっぱりと。後味がすっきりします。',
+  '🧺': '蒸したての香りをまず深呼吸。五感で味わう日です。',
+  '♨️': '熱海気分でゆったりと。急がずじっくり味わって。',
+  '🐉': '今日はちょっと贅沢な気分。特上小籠包はいかがでしょう。',
+  '🍜': 'スープとの相性を楽しんで。最後の一滴まで堪能を。',
+};
+
+// ===== 絵柄HTMLを返すヘルパー（🥟はSVG、それ以外は絵文字spanそのまま） =====
+function symbolHTML(sym) {
+  if (sym.emoji === '__XLB__') {
+    return `<svg class="reel-xlb" viewBox="0 0 60 52" xmlns="http://www.w3.org/2000/svg"><use href="#xlb"/></svg>`;
+  }
+  return `<span class="symbol">${sym.emoji}</span>`;
+}
+
+// ===== 運勢メッセージ =====
+const FORTUNE = {
+  daikichi: {
+    grade: '🎊 大  吉 🎊',
+    msgs: [
+      '今日は肉汁運が最高潮！熱々の小籠包をゆっくり味わう日です。',
+      '三つの星がそろった！あなたの幸運が小籠包に宿っています。',
+      '肉汁のように、福があふれ出す一日になりそうです。',
+    ],
+  },
+  chukichi: {
+    grade: '✨ 中  吉 ✨',
+    msgs: [
+      '黒酢と生姜のバランスが幸運の鍵。味変を楽しんでください。',
+      '二つがそろった！今日は少しだけ冒険してみては。',
+      'ハーモニーが大切な日。誰かと一緒に食べると運気アップ。',
+    ],
+  },
+  shokichi: {
+    grade: '🌿 小  吉 🌿',
+    msgs: [
+      'まずはひと口、湯気を感じて。小さな幸せが待っています。',
+      '三つの絵柄がそれぞれ違う個性を持っています。多様な出会いの予感。',
+      '今日は焦らずに。蒸し上がりを待つ心で過ごしましょう。',
+    ],
+  },
+};
+
+// ===== 状態管理 =====
+let isSpinning = false;
+let lastResult = null; // SNSシェア用
+
+// ===== リール初期化 =====
+// 各リールに絵柄を複数枚並べてスクロールで「回っている」ように見せる
+const STRIP_COUNT = 20; // 1リールあたりのコマ数（長くして循環感を出す）
+const ITEM_H = 90;      // 1コマの高さ（px）
+
+function buildReel(innerEl) {
+  innerEl.innerHTML = '';
+  // ランダムな絵柄をSTRIP_COUNT枚並べる
+  for (let i = 0; i < STRIP_COUNT; i++) {
+    const sym = SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)];
+    const div = document.createElement('div');
+    div.className = 'reel-item';
+    div.innerHTML = `${symbolHTML(sym)}<span class="sym-label">${sym.label}</span>`;
+    innerEl.appendChild(div);
+  }
+  // 先頭と末尾を同期させるため末尾に先頭数枚をコピー（ループ感）
+  const items = innerEl.querySelectorAll('.reel-item');
+  for (let i = 0; i < 4; i++) {
+    innerEl.appendChild(items[i].cloneNode(true));
+  }
+}
+
+function initReels() {
+  for (let i = 0; i < 3; i++) {
+    buildReel(document.getElementById('inner' + i));
+    // 最初は中央のコマ（インデックス0相当）を表示
+    setReelPosition(i, 0);
+  }
+}
+
+// リールの表示位置を設定（中央に表示したいインデックスを渡す）
+function setReelPosition(reelIdx, itemIdx) {
+  const inner = document.getElementById('inner' + reelIdx);
+  // アイテムの中央が reel の中央に来るよう offset
+  const offset = -(itemIdx * ITEM_H) + (ITEM_H / 2) - (ITEM_H / 2);
+  inner.style.top = offset + 'px';
+}
+
+// ===== スピン開始 =====
+function startSpin() {
+  if (isSpinning) return;
+  isSpinning = true;
+
+  // UIリセット
+  hideResult();
+  document.getElementById('btn-start').disabled = true;
+  document.getElementById('row-sub').style.display = 'none';
+  document.getElementById('spinning-label').textContent = '✨ 占い中... ✨';
+
+  // 各リールの停止絵柄をランダムに決める
+  const chosen = [
+    Math.floor(Math.random() * SYMBOLS.length),
+    Math.floor(Math.random() * SYMBOLS.length),
+    Math.floor(Math.random() * SYMBOLS.length),
+  ];
+
+  // リールアニメーション開始
+  const spinDurations = [2800, 3400, 4000]; // リールごとに止まるタイミングをずらす
+
+  spinReelAnim(0, chosen[0], spinDurations[0]);
+  spinReelAnim(1, chosen[1], spinDurations[1]);
+  spinReelAnim(2, chosen[2], spinDurations[2]);
+
+  // 全リール停止後に結果表示
+  setTimeout(() => {
+    showResult(chosen);
+    isSpinning = false;
+    document.getElementById('spinning-label').textContent = '';
+    document.getElementById('btn-start').disabled = false;
+    document.getElementById('row-sub').style.display = 'flex';
+  }, spinDurations[2] + 500);
+}
+
+// ===== リールアニメーション =====
+// requestAnimationFrame を使って連続スクロールをシミュレート
+function spinReelAnim(reelIdx, finalSymbolIdx, duration) {
+  const inner = document.getElementById('inner' + reelIdx);
+  const wrap = document.getElementById('reel' + reelIdx);
+
+  // 停止位置：最後のほうにある同じ絵柄のコマを選ぶ
+  // 絵柄リストを使って停止コマを決める
+  // リールのコマを再生成して末尾に狙いの絵柄を置く
+  rebuildReelForStop(inner, finalSymbolIdx);
+
+  const startTime = performance.now();
+  const stopAt = STRIP_COUNT - 1; // 末尾コマのインデックス
+
+  // リール枠の高さ中央にコマの中心を合わせる計算：
+  // コマ i の中心 Y = i * ITEM_H + ITEM_H/2
+  // それが枠の中央 (REEL_H/2 = 45px) に来るには top = REEL_H/2 - (i * ITEM_H + ITEM_H/2)
+  const REEL_H = 90;
+  const startTop = REEL_H / 2 - ITEM_H / 2; // = 0（先頭コマを中央表示）
+  const stopTop  = REEL_H / 2 - (stopAt * ITEM_H + ITEM_H / 2); // 末尾コマを中央表示
+
+  // 加速→定速→減速のイージング
+  function easeOut(t) {
+    return 1 - Math.pow(1 - t, 3);
+  }
+
+  function frame(now) {
+    const elapsed = now - startTime;
+    const rawProgress = Math.min(elapsed / duration, 1);
+    const easedProgress = easeOut(rawProgress);
+
+    // 開始位置から停止位置へ補間
+    const top = startTop + (stopTop - startTop) * easedProgress;
+
+    inner.style.top = top + 'px';
+
+    if (rawProgress < 1) {
+      requestAnimationFrame(frame);
+    } else {
+      // 停止！バウンス演出
+      wrap.classList.remove('bounce');
+      void wrap.offsetWidth; // リフロー強制でアニメリセット
+      wrap.classList.add('stopped');
+      wrap.classList.add('bounce');
+    }
+  }
+
+  requestAnimationFrame(frame);
+}
+
+// ===== 停止絵柄に合わせてリールを再構築 =====
+// 末尾付近に狙いの絵柄を配置する
+function rebuildReelForStop(innerEl, finalSymbolIdx) {
+  innerEl.innerHTML = '';
+  // ランダムなコマを並べ、末尾をfinalSymbolに
+  for (let i = 0; i < STRIP_COUNT - 1; i++) {
+    const sym = SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)];
+    const div = document.createElement('div');
+    div.className = 'reel-item';
+    div.innerHTML = `${symbolHTML(sym)}<span class="sym-label">${sym.label}</span>`;
+    innerEl.appendChild(div);
+  }
+  // 最後のコマ = 狙いの絵柄
+  const finalSym = SYMBOLS[finalSymbolIdx];
+  const finalDiv = document.createElement('div');
+  finalDiv.className = 'reel-item';
+  finalDiv.innerHTML = `${symbolHTML(finalSym)}<span class="sym-label">${finalSym.label}</span>`;
+  innerEl.appendChild(finalDiv);
+  innerEl.appendChild(finalDiv);
+}
+
+// ===== 結果表示 =====
+function showResult(chosen) {
+  const emojis = chosen.map(i => SYMBOLS[i].emoji);
+
+  // 運勢判定
+  let fortuneKey;
+  const counts = {};
+  emojis.forEach(e => { counts[e] = (counts[e] || 0) + 1; });
+  const maxCount = Math.max(...Object.values(counts));
+
+  if (maxCount === 3) fortuneKey = 'daikichi';
+  else if (maxCount === 2) fortuneKey = 'chukichi';
+  else fortuneKey = 'shokichi';
+
+  const fortune = FORTUNE[fortuneKey];
+
+  // おすすめコメント：最も多い絵柄のもの、同数なら最初のもの
+  let topEmoji = emojis[0];
+  if (maxCount >= 2) {
+    topEmoji = Object.entries(counts).sort((a,b) => b[1]-a[1])[0][0];
+  }
+  const tip = TIPS[topEmoji] || TIPS['__XLB__'];
+
+  // ランダムなメッセージを選ぶ
+  const msg = fortune.msgs[Math.floor(Math.random() * fortune.msgs.length)];
+
+  // 表示
+  document.getElementById('fortune-grade').textContent = fortune.grade;
+  document.getElementById('fortune-msg').textContent = msg;
+  document.getElementById('fortune-tip').textContent = '🍽️ 今日のおすすめ：' + tip;
+  document.getElementById('closing-msg').textContent = '🍽️ 熱々のうちに、召し上がれ！';
+
+  const area = document.getElementById('result-area');
+  area.classList.remove('hidden');
+  area.style.opacity = '0';
+  setTimeout(() => { area.style.opacity = '1'; }, 50);
+
+  // SNSシェア用テキストを保存
+  lastResult = `【大二郎の小籠包】今日の小籠包運は${fortune.grade.replace(/[🎊✨🌿]/g, '').trim()}！\n${msg}\n${tip}\n🍽️ 熱々のうちに、召し上がれ！`;
+
+  // 大吉なら紙吹雪
+  if (fortuneKey === 'daikichi') launchConfetti();
+}
+
+function hideResult() {
+  const area = document.getElementById('result-area');
+  area.classList.add('hidden');
+}
+
+// ===== 紙吹雪 =====
+function launchConfetti() {
+  const container = document.getElementById('confetti-container');
+  container.innerHTML = '';
+  const pieces = ['xlb','✨','🎊','🌟','🏮','🎉'];
+  for (let i = 0; i < 30; i++) {
+    const el = document.createElement('div');
+    el.className = 'confetti-piece';
+    const p = pieces[Math.floor(Math.random() * pieces.length)];
+    if (p === 'xlb') {
+      el.innerHTML = `<svg width="20" height="17" viewBox="0 0 60 52"><use href="#xlb"/></svg>`;
+    } else {
+      el.textContent = p;
+    }
+    el.style.left = Math.random() * 100 + 'vw';
+    el.style.animationDuration = (1.5 + Math.random() * 2) + 's';
+    el.style.animationDelay = (Math.random() * 1.5) + 's';
+    el.style.fontSize = (14 + Math.random() * 14) + 'px';
+    container.appendChild(el);
+  }
+  // 終わったら消去
+  setTimeout(() => { container.innerHTML = ''; }, 5000);
+}
+
+// ===== SNSシェア（クリップボードコピー） =====
+document.getElementById('btn-share').addEventListener('click', () => {
+  if (!lastResult) return;
+  navigator.clipboard.writeText(lastResult).then(() => {
+    showToast('📋 コピーしました！');
+  }).catch(() => {
+    // クリップボードAPIが使えない場合のフォールバック
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = lastResult;
+      ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus(); ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('📋 コピーしました！');
+    } catch(e) {
+      showToast('コピーできませんでした');
+    }
+  });
+});
+
+function showToast(msg) {
+  const toast = document.getElementById('copy-toast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2200);
+}
+
+// ===== ボタンイベント =====
+document.getElementById('btn-start').addEventListener('click', startSpin);
+document.getElementById('btn-retry').addEventListener('click', () => {
+  document.getElementById('row-sub').style.display = 'none';
+  startSpin();
+});
+
+// ===== 初期化 =====
+initReels();
+// 初期表示：先頭コマ（インデックス0）をリール枠の中央に表示
+// 計算式: REEL_H/2 - (index * ITEM_H + ITEM_H/2) = 90/2 - 45 = 0
+for (let i = 0; i < 3; i++) {
+  const inner = document.getElementById('inner' + i);
+  inner.style.top = '0px';
+}
+</script>
+</body>
+</html>
